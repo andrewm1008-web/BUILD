@@ -13,9 +13,12 @@ module.exports=async(req,res)=>{
     const {activities,truncated}=await runs(since,today);
     return reply(200,{activities,truncated,since});
   }catch(error){
+    // One line per failure in Vercel logs so the cause is visible. Detail never includes the key or token.
+    console.error('[garmin] sync failed:',error.code||error.name,error.detail||error.message);
     if(error.code==='key_rejected')return reply(502,{error:'key_rejected'});
     if(error.status===429)return reply(429,{error:'rate_limited'});
     if(error.name==='TimeoutError'||error.name==='AbortError')return reply(504,{error:'sync_timeout'});
+    if(['token_failed','garmin_request_failed','invalid_response'].includes(error.code))return reply(502,{error:error.code});
     return reply(502,{error:'sync_failed'});
   }
 };

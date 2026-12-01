@@ -1,6 +1,6 @@
 {
   "name": "build-marathon",
-  "version": "0.13.0",
+  "version": "0.18.0",
   "private": true,
   "description": "BUILD interprets a marathon plan against completed training.",
   "engines": {
@@ -10,7 +10,8 @@
     "test": "node --test tests/*.test.cjs",
     "start": "node dev-server.cjs",
     "test:browser": "node tests/browser.cjs",
-    "build": "node scripts/build.cjs"
+    "build": "node scripts/build.cjs",
+    "mock:garmin": "node scripts/mock-garmin.cjs"
   },
   "devDependencies": {
     "playwright": "1.62.1"

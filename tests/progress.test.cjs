@@ -104,7 +104,7 @@ test('Garmin sync automatically links a same-day run without writing a review',(
 });
 test('matching handles reduced distance, a moved day, and repeated sync deterministically',()=>{
   const run=matchingApp();
-  run("activities=[{id:'short',source:'strava-api',date:'2027-02-01',distanceKm:1,name:'Run'},{id:'moved',source:'strava-api',date:'2027-02-07',distanceKm:10,name:'Run'}]");
+  run("activities=[{id:'short',source:'garmin-api',date:'2027-02-01',distanceKm:1,name:'Run'},{id:'moved',source:'strava-api',date:'2027-02-07',distanceKm:10,name:'Run'}]");
   assert.equal(run("automaticMatches().get('short')"),'1|Mon|Easy run');
   assert.equal(run("automaticMatches().get('moved')"),'1|Sat|Easy Saturday');
   assert.equal(run("automaticMatches().size"),2);

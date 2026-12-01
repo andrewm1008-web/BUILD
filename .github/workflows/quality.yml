@@ -24,7 +24,7 @@ jobs:
           node --check profile-client.js
           node --check plan-import-client.js
           node --check insights-client.js
-          node --check garmin-client.js
+          node --check analysis-client.js
           node --check sw.js
       - name: Check serverless functions
         run: |

@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "build-mock-garmin",
+      "runtimeExecutable": "/bin/sh",
+      "runtimeArgs": ["-c", "export PATH=$HOME/.local/node/bin:$PATH; node scripts/mock-garmin.cjs & GARMIN_PERSONAL_API_BASE_URL=http://127.0.0.1:8799 GARMIN_PERSONAL_API_KEY=local-test-key BUILD_SYNC_CODE=local-test-code PORT=8765 node dev-server.cjs"],
+      "port": 8765
+    }
+  ]
+}

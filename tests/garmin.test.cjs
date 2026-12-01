@@ -83,3 +83,28 @@ test('Garmin activity CSV exports import with titles, running subtypes and fract
   assert.equal(result.activities[0].name,'Easy 10k');assert.equal(result.activities[0].movingSeconds,2970);
   assert.equal(result.activities[0].date,'2027-02-01');assert.equal(result.activities[0].source,'activity-csv');
 });
+
+test('accepts wrapped activity lists and explains unexpected replies',async()=>{
+  assert.equal(garmin.listOf([1]).length,1);
+  assert.equal(garmin.listOf({activityList:[1,2]}).length,2);
+  assert.equal(garmin.listOf({activities:[1]}).length,1);
+  assert.throws(()=>garmin.listOf({foo:1}),e=>e.code==='invalid_response'&&/foo/.test(e.detail));
+  mockFetch(url=>url.endsWith(garmin.TOKEN_PATH)?respond(200,jwt(Math.floor(Date.now()/1000)+86400)):respond(200,{activityList:[garminRun(9)]}));
+  assert.deepEqual((await call(route)).body.activities.map(a=>a.id),['garmin-9']);
+});
+
+test('reports the failing Garmin step and logs detail without the key',async()=>{
+  const logged=[],original=console.error;console.error=(...a)=>logged.push(a.join(' '));
+  try{
+    mockFetch(url=>url.endsWith(garmin.TOKEN_PATH)?respond(200,jwt(Math.floor(Date.now()/1000)+86400)):respond(400,'bad startDate'));
+    assert.equal((await call(route)).body.error,'garmin_request_failed');
+    garmin.resetCache();
+    mockFetch(url=>url.endsWith(garmin.TOKEN_PATH)?respond(500,'down'):respond(200,[]));
+    assert.equal((await call(route)).body.error,'token_failed');
+    garmin.resetCache();
+    mockFetch(url=>url.endsWith(garmin.TOKEN_PATH)?respond(200,JSON.stringify({access_token:jwt(Math.floor(Date.now()/1000)+86400)})):respond(200,[garminRun(3)]));
+    assert.equal((await call(route)).status,200);
+  }finally{console.error=original}
+  assert.match(logged[0],/HTTP 400: bad startDate/);
+  assert.ok(!logged.join('\n').includes('personal-key'));
+});
