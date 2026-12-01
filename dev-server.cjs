@@ -2,8 +2,8 @@
 const http=require('node:http'),fs=require('node:fs'),path=require('node:path');
 const root=__dirname;
 const mime={'.html':'text/html','.css':'text/css','.js':'application/javascript','.json':'application/json','.webmanifest':'application/manifest+json','.csv':'text/csv','.svg':'image/svg+xml','.png':'image/png'};
-const routes={'/api/health':'./api/health','/api/strava/connect':'./api/strava/connect','/api/strava/callback':'./api/strava/callback','/api/strava/activities':'./api/strava/activities','/api/strava/disconnect':'./api/strava/disconnect'};
-const assets=new Set(['index.html','app.js','calendar.js','data.js','workflow-client.js','profile-client.js','plan-import-client.js','insights-client.js','strava-client.js','migration-client.js','engine-v2.js','styles.css','extras.css','sw.js','manifest.webmanifest','icon.svg','icon-192.png','icon-512.png','sample-plan.csv','sample-plan.json']);
+const routes={'/api/health':'./api/health','/api/garmin/activities':'./api/garmin/activities'};
+const assets=new Set(['index.html','app.js','calendar.js','data.js','workflow-client.js','profile-client.js','plan-import-client.js','insights-client.js','garmin-client.js','setup.js','race-catalog.js','race-picker-client.js','migration-client.js','engine-v2.js','styles.css','extras.css','sw.js','manifest.webmanifest','icon.svg','icon-192.png','icon-512.png','sample-plan.csv','sample-plan.json']);
 const server=http.createServer(async(req,res)=>{
  try{
   const url=new URL(req.url,'http://localhost');

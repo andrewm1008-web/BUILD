@@ -1,5 +1,5 @@
 (()=>{
-  const pairs=[['raceInput','raceDateInput'],['genRace','genDate'],['importRace','importRaceDate'],['builderRace','builderRaceDate'],['editRace','editRaceDate']];
+  const pairs=[['raceInput','raceDateInput'],['importRace','importRaceDate'],['editRace','editRaceDate']];
   function inject(){
     for(const [nameId,dateId]of pairs){
       const name=document.getElementById(nameId),date=document.getElementById(dateId);

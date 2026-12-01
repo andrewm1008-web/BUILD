@@ -81,7 +81,7 @@ test('offline cache includes all entry-point scripts and styles',()=>{
 test('service worker ignores API, OAuth and third-party requests',()=>{
   const handlers={};
   vm.runInNewContext(fs.readFileSync('sw.js','utf8'),{URL,Set,self:{registration:{scope:'https://example.com/BUILD/'},addEventListener(type,fn){handlers[type]=fn}}});
-  for(const url of ['https://example.com/api/strava/activities','https://example.com/api/strava/connect','https://other.com/app.js']){
+  for(const url of ['https://example.com/api/garmin/activities','https://example.com/api/health','https://other.com/app.js']){
     let intercepted=false;
     handlers.fetch({request:{method:'GET',url},respondWith(){intercepted=true}});
     assert.equal(intercepted,false,url);
@@ -93,9 +93,9 @@ function matchingApp(){
   run("plan={startDate:'2027-02-01',weeks:2,sessions:[{week:1,day:'Mon',title:'Easy run',type:'easy',distanceKm:12},{week:1,day:'Sat',title:'Easy Saturday',type:'easy',distanceKm:10}]};assessments={};activities=[]");
   return run;
 }
-test('Strava sync automatically links a same-day run without writing a review',()=>{
+test('Garmin sync automatically links a same-day run without writing a review',()=>{
   const run=matchingApp();
-  run("activities=[{id:'1',source:'strava-api',name:'Lunch run',date:'2027-02-01',distanceKm:10}]");
+  run("activities=[{id:'1',source:'garmin-api',name:'Lunch run',date:'2027-02-01',distanceKm:10}]");
   assert.equal(run("automaticMatches().get('1')"),'1|Mon|Easy run');
   assert.equal(run('Object.keys(assessments).length'),0);
   assert.ok(run('sessionRow(plan.sessions[0])').includes('Auto-matched · 10.0 km'));
@@ -119,9 +119,9 @@ test('ambiguous sessions or competing runs stay unresolved and reviews are prote
   run("plan.sessions.pop();assessments[skey(plan.sessions[0])]={score:100,activityId:'existing'}");
   assert.equal(run('automaticMatches().size'),0);
 });
-test('undated plans, unrelated historical runs and non-Strava activities are not auto-linked',()=>{
+test('undated plans, unrelated historical runs and unsynced activities are not auto-linked',()=>{
   const run=matchingApp();
-  run("activities=[{id:'1',source:'strava-api',date:'2026-01-01',distanceKm:12},{id:'2',source:'manual',date:'2027-02-01',distanceKm:12}]");
+  run("activities=[{id:'1',source:'garmin-api',date:'2026-01-01',distanceKm:12},{id:'2',source:'manual',date:'2027-02-01',distanceKm:12}]");
   assert.equal(run('automaticMatches().size'),0);
   run("activities=[{id:'1',source:'strava-api',date:'2027-02-01',distanceKm:12}];plan.startDate=''");
   assert.equal(run('automaticMatches().size'),0);

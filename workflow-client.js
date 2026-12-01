@@ -65,7 +65,7 @@ function choosePlan(){
   document.getElementById('choosePlanJson').onclick=()=>{sheet.remove();document.getElementById('planFileInput').click()};
 }
 function previewActivities(source){
-  const sheet=openWorkflow('Import activities','<p>Select the distance unit used in your CSV. A Strava export can use your account’s preferred unit.</p><label class="field">Distance unit<select id="distanceUnit"><option value="km">Kilometres</option><option value="miles">Miles</option><option value="m">Metres</option></select></label><div id="activityPreview" class="card"></div><button class="primary full" id="confirmActivities">Import runs</button>');
+  const sheet=openWorkflow('Import activities','<p>Select the distance unit used in your CSV. Garmin and Strava exports use your account’s preferred unit.</p><label class="field">Distance unit<select id="distanceUnit"><option value="km">Kilometres</option><option value="miles">Miles</option><option value="m">Metres</option></select></label><div id="activityPreview" class="card"></div><button class="primary full" id="confirmActivities">Import runs</button>');
   let parsed;
   const refresh=()=>{try{parsed=BuildData.activitiesCSV(source,document.getElementById('distanceUnit').value);document.getElementById('activityPreview').innerHTML=`<b>${parsed.activities.length} runs</b><p>${parsed.skipped} non-running activities skipped.</p>${parsed.activities.slice(0,3).map(a=>`<p>${escapeHTML(a.date)} · ${escapeHTML(a.name)} · ${a.distanceKm.toFixed(2)} km</p>`).join('')}`;document.getElementById('confirmActivities').disabled=false}catch(error){parsed=null;document.getElementById('activityPreview').textContent=error.message;document.getElementById('confirmActivities').disabled=true}};
   document.getElementById('distanceUnit').onchange=refresh;refresh();
@@ -74,7 +74,7 @@ function previewActivities(source){
     const byId=new Map(activities.map(a=>[a.id,a]));let added=0;
     // Keep existing imports and assessments stable when the same export is imported twice.
     parsed.activities.forEach(a=>{if(!byId.has(a.id)){byId.set(a.id,a);added++}});
-    activities=[...byId.values()];profile={...profile,source:'strava-csv'};
+    activities=[...byId.values()];profile={...profile,source:'activity-csv'};
     try{save();sheet.remove();state.screen='inbox';render();notify(`${added} runs added; ${parsed.activities.length-added} already imported.`)}catch(error){activities=old;profile=oldProfile;notify(error.message)}
   };
 }
@@ -91,12 +91,8 @@ function manualActivity(){
 function bindWorkflows(){
   const bind=(id,fn)=>{const e=document.getElementById(id);if(e)e.onclick=fn};
   bind('manualActivity',manualActivity);bind('onboardImport',choosePlan);bind('importPlan',choosePlan);
-  bind('onboardCreate',()=>openPlanBuilder());
-  bind('onboardGenerate',()=>openPlanGenerator());
   bind('onboardExample',()=>previewPlan({...structuredClone(defaultPlan),...(state.setup||profile.setupDraft||{})}));
   const ip=document.getElementById('importPlan');if(ip)ip.textContent='Import a plan';
-  if(ip&&!document.getElementById('generatePlan')){const b=document.createElement('button');b.id='generatePlan';b.className='primary full';b.textContent='Make a plan for me';b.onclick=()=>openPlanGenerator();ip.after(b);}
-  if(ip&&!document.getElementById('createPlan')){const b=document.createElement('button');b.id='createPlan';b.className='secondary full';b.textContent='Enter my own sessions';b.onclick=()=>openPlanBuilder();document.getElementById('generatePlan').after(b);}
   bind('exportBackup',()=>downloadJSON(`BUILD-backup-${new Date().toISOString().slice(0,10)}.json`,{format:'BUILD_BACKUP',version:1,exportedAt:new Date().toISOString(),plan,assessments,activities,profile}));
   bind('restoreBackup',()=>document.getElementById('backupFileInput').click());
 }

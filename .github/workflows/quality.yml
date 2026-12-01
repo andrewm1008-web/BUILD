@@ -24,18 +24,14 @@ jobs:
           node --check profile-client.js
           node --check plan-import-client.js
           node --check insights-client.js
-          node --check analysis-client.js
-          node --check strava-client.js
+          node --check garmin-client.js
           node --check sw.js
       - name: Check serverless functions
         run: |
           node --check api/health.js
-          node --check lib/strava.cjs
+          node --check lib/garmin.cjs
           node --check scripts/build.cjs
-          node --check api/strava/connect.js
-          node --check api/strava/callback.js
-          node --check api/strava/activities.js
-          node --check api/strava/disconnect.js
+          node --check api/garmin/activities.js
       - name: Check training calculations and offline boundaries
         run: npm test
       - name: Build the static deployment files

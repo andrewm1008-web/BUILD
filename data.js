@@ -65,15 +65,15 @@ const BuildData = (() => {
     const multiplier={km:1,m:0.001,miles:1.609344}[unit];if(!multiplier)throw Error('Choose the distance unit used in your export.');
     const rows=csv(source);let skipped=0;const output=[];
     rows.forEach((r,i)=>{
-      const sport=pick(r,['activity type','type','sport type']);if(sport&&!/^(run|running|trailrun|trail run|virtualrun|virtual run)$/i.test(sport)){skipped++;return}
+      const sport=pick(r,['activity type','type','sport type']);if(sport&&!/^(run|running|trailrun|trail run|trail running|treadmill running|track running|indoor running|virtualrun|virtual run|virtual running)$/i.test(sport)){skipped++;return}
       const distance=pick(r,['distance','distance km','distance_km']);
       if(distance==='')throw Error(`Activity row ${i+2} needs a distance.`);
       let day=pick(r,['activity date','date','start date']);
       if(day){const d=new Date(day);if(!Number.isFinite(+d))throw Error(`Activity row ${i+2} has an invalid date.`);day=/^\d{4}-\d{2}-\d{2}/.test(day)?day.slice(0,10):d.toISOString().slice(0,10)}
-      const name=pick(r,['activity name','name'])||'Run',moving=seconds(pick(r,['moving time','moving seconds','elapsed time']))||0;
+      const name=pick(r,['activity name','name','title'])||'Run',moving=seconds(String(pick(r,['moving time','moving seconds','elapsed time','time'])||'').replace(/\.\d+$/,''))||0;
       const km=finite(distance,0,300000,'Export distance')*multiplier;
       const id=pick(r,['activity id','id'])||`csv-${day}-${km}-${moving}-${name}`;
-      output.push(activity({id,name,date:day,distanceKm:km,movingSeconds:moving,source:'strava-csv'}));
+      output.push(activity({id,name,date:day,distanceKm:km,movingSeconds:moving,source:'activity-csv'}));
     });
     if(!output.length)throw Error('No running activities found in that file.');
     return {activities:[...new Map(output.map(a=>[a.id,a])).values()],skipped};
