@@ -52,6 +52,7 @@ private struct WindowAppearance: UIViewRepresentable {
 
 struct RootView: View {
     @Environment(TrainingStore.self) private var store
+    @Environment(\.scenePhase) private var scenePhase
     @State private var settings = false
     var body: some View {
         Group {
@@ -67,6 +68,11 @@ struct RootView: View {
             }
         }
         .sheet(isPresented: $settings) { NavigationStack { SettingsView() } }
+        .onChange(of: scenePhase, initial: true) { _, phase in
+            // Sync on launch and whenever BUILD comes back to the front, at most every 10 minutes.
+            guard phase == .active, store.hasSyncCode, Date().timeIntervalSince(store.lastSync ?? .distantPast) > 600 else { return }
+            Task { await store.syncGarmin() }
+        }
     }
     @ToolbarContentBuilder private var settingsButton: some ToolbarContent {
         ToolbarItem(placement: .topBarTrailing) {

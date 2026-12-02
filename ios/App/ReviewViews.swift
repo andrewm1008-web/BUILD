@@ -7,6 +7,7 @@ struct RunsView: View {
     var body: some View {
         List {
             Section("Ready to review") {
+                if store.syncFailed, let message = store.syncMessage { Text(message).font(.footnote).foregroundStyle(.red) }
                 if store.pending.isEmpty { Text("No runs awaiting review.").foregroundStyle(.secondary).padding(.vertical, 20) }
                 ForEach(store.pending) { run in
                     NavigationLink { ActivityReviewView(activity: run) } label: {
@@ -30,6 +31,7 @@ struct RunsView: View {
             Section { Button("Add run", systemImage: "plus") { addingRun = true } }
         }
         .scrollContentBackground(.hidden).buildPage().listSectionSpacing(.custom(26)).navigationTitle("Review")
+        .refreshable { await store.syncGarmin() }
         .sheet(isPresented: $addingRun) { NavigationStack { AddRunView() } }
     }
 }

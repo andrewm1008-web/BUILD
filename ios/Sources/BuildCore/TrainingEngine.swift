@@ -87,7 +87,7 @@ public enum TrainingEngine {
             return (100 * (distance * 0.5 + max(0, 1 - Double(delta) / 5) * 0.25 + semantic * 0.25)).rounded()
         }
         var proposals: [Proposal] = []
-        for run in data.activities where run.source == "strava-api" && !run.date.isEmpty && !reviewed.contains(run.id) {
+        for run in data.activities where GarminSync.isSynced(run) && !run.date.isEmpty && !reviewed.contains(run.id) {
             let sameDay = sessions.filter { BuildCalendar.scheduled($0, in: plan) == run.date }
             let candidates = sameDay.isEmpty ? sessions.filter {
                 abs(BuildCalendar.daysUntil(BuildCalendar.scheduled($0, in: plan), today: run.date) ?? 10) <= 1 &&

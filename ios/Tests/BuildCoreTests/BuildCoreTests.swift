@@ -103,3 +103,27 @@ private func fixture(_ extensionName: String) throws -> Data {
     let date = try #require(BuildCalendar.pickerDate("2027-04-25", timeZone: zone))
     #expect(BuildCalendar.today(date, timeZone: zone) == "2027-04-25")
 }
+
+@Test func garminRunsMatchAndMergeWithoutDuplicatesOrLosingReviews() throws {
+    let garmin = Activity(id: "garmin-1", name: "Run", date: "2026-12-01", distanceKm: 10, movingSeconds: 2900, source: "garmin-api")
+    #expect(GarminSync.isSynced(garmin))
+    #expect(!GarminSync.isSynced(Activity(id: "m", name: "Run", date: "2026-12-01", distanceKm: 10, movingSeconds: 2900, source: "manual")))
+    let first = GarminSync.merge([garmin], into: TrainingSnapshot())
+    #expect(first.added == 1 && first.snapshot.profile.source == "garmin-api")
+    var edited = garmin; edited.name = "Easy 10k"
+    let second = GarminSync.merge([edited, garmin], into: first.snapshot)
+    #expect(second.snapshot.activities.count == 1 && second.added == 0)
+    #expect(second.snapshot.activities[0].name == "Run") // a later duplicate in the same batch wins; nothing is added twice
+    let manual = Activity(id: "garmin-1", name: "Mine", date: "2026-12-01", distanceKm: 5, movingSeconds: 1500, source: "manual")
+    #expect(GarminSync.merge([garmin], into: TrainingSnapshot(activities: [manual])).snapshot.activities == [manual])
+}
+
+@Test func garminRequestAndErrorsAreReadable() throws {
+    let request = GarminSync.request(code: "abc", since: "2026-11-30")
+    #expect(request.url?.absoluteString == "https://build-nu-sage.vercel.app/api/garmin/activities?since=2026-11-30")
+    #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer abc")
+    #expect(throws: GarminSync.Failure.codeRejected) { try GarminSync.decode(status: 401, body: Data()) }
+    #expect(throws: GarminSync.Failure.server("rate_limited")) { try GarminSync.decode(status: 429, body: Data(#"{"error":"rate_limited"}"#.utf8)) }
+    let ok = try GarminSync.decode(status: 200, body: Data(#"{"activities":[{"id":"garmin-9","name":"Run","date":"2026-12-01","distanceKm":8,"movingSeconds":2400,"source":"garmin-api","averageHeartrate":140}],"truncated":false}"#.utf8))
+    #expect(ok.activities.first?.averageHeartrate == 140)
+}

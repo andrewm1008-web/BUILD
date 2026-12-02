@@ -24,10 +24,7 @@ struct SettingsView: View {
             Section("Appearance") {
                 Picker("Theme", selection: $appearance) { ForEach(Appearance.allCases) { value in Text(value.title).tag(value.rawValue) } }.pickerStyle(.segmented)
             }
-            Section {
-                LabeledContent("Strava", value: "Not configured")
-                Text("Native sync is not connected. You can restore runs from a BUILD backup.").font(.footnote).foregroundStyle(.secondary)
-            } header: { Text("Connection") }
+            GarminSection()
             Section {
                 ImportControl(title: store.plan == nil ? "Import plan" : "Replace plan", prominent: false)
                 ImportControl(title: "Restore backup", prominent: false)
@@ -39,7 +36,7 @@ struct SettingsView: View {
                     do { recovery = try store.recoveryDraft() }
                     catch { self.error = "No readable previous revision is available. Restore an exported backup instead." }
                 }
-            } header: { Text("Training data") } footer: { Text("Stored on this iPhone. Export a backup before changing devices. Strava is not a backup of your plan or reviews.") }
+            } header: { Text("Training data") } footer: { Text("Stored on this iPhone. Export a backup before changing devices. Garmin keeps your runs, not your plan or reviews.") }
             Section {
                 LabeledContent("App", value: "BUILD 1.0 · native preview")
                 LabeledContent("Storage", value: "On this iPhone")
@@ -52,6 +49,32 @@ struct SettingsView: View {
         .sheet(item: $recovery) { draft in NavigationStack { ImportPreview(draft: draft) } }
         .fileExporter(isPresented: $exporting, document: backup, contentType: .json, defaultFilename: "BUILD-backup-\(BuildCalendar.today())") { result in
             if case .failure(let issue) = result { error = issue.localizedDescription }
+        }
+        .buildError($error)
+    }
+}
+
+struct GarminSection: View {
+    @Environment(TrainingStore.self) private var store
+    @State private var code = ""
+    @State private var error: String?
+    var body: some View {
+        Section {
+            if store.hasSyncCode {
+                LabeledContent("Garmin", value: store.syncing ? "Syncing…" : "Connected")
+                if let last = store.lastSync { LabeledContent("Last sync", value: last.formatted(.relative(presentation: .named))) }
+                Button("Sync now", systemImage: "arrow.triangle.2.circlepath") { Task { await store.syncGarmin() } }.disabled(store.syncing)
+                Button("Forget sync code", role: .destructive) { store.forgetSyncCode() }
+            } else {
+                SecureField("BUILD sync code", text: $code).textContentType(.password).autocorrectionDisabled().textInputAutocapitalization(.never)
+                Button("Connect Garmin") {
+                    do { try store.saveSyncCode(code); code = ""; Task { await store.syncGarmin() } }
+                    catch { self.error = error.localizedDescription }
+                }.disabled(code.isEmpty)
+            }
+            if let message = store.syncMessage { Text(message).font(.footnote).foregroundStyle(store.syncFailed ? .red : .secondary) }
+        } header: { Text("Garmin") } footer: {
+            Text("Runs sync through BUILD's server with your sync code, kept in this iPhone's Keychain. Your Garmin key never leaves the server.")
         }
         .buildError($error)
     }

@@ -1,6 +1,7 @@
 import SwiftUI
 import Observation
 import UniformTypeIdentifiers
+import Security
 import BuildCore
 
 @Observable @MainActor
@@ -58,6 +59,39 @@ final class TrainingStore {
         copy.exportedAt = ISO8601DateFormatter().string(from: Date())
         return try copy.encoded()
     }
+    // MARK: Garmin sync
+    private(set) var syncing = false
+    private(set) var syncMessage: String?
+    private(set) var syncFailed = false
+    private(set) var lastSync: Date? = UserDefaults.standard.object(forKey: "build.lastGarminSync") as? Date
+    private(set) var hasSyncCode = SyncCodeStore.read() != nil
+    func saveSyncCode(_ code: String) throws {
+        let trimmed = code.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { throw BuildError.invalid("Enter your BUILD sync code.") }
+        try SyncCodeStore.save(trimmed); hasSyncCode = true
+    }
+    func forgetSyncCode() { SyncCodeStore.delete(); hasSyncCode = false; syncMessage = nil; syncFailed = false }
+    /// Pulls runs from Garmin through BUILD's server and adds them. Reviews and the plan are never touched.
+    func syncGarmin() async {
+        guard !syncing, let code = SyncCodeStore.read() else { return }
+        syncing = true; defer { syncing = false }
+        do {
+            let request = GarminSync.request(code: code, since: GarminSync.since(plan))
+            let (body, response): (Data, URLResponse)
+            do { (body, response) = try await URLSession.shared.data(for: request) }
+            catch { throw GarminSync.Failure.offline }
+            let reply = try GarminSync.decode(status: (response as? HTTPURLResponse)?.statusCode ?? 0, body: body)
+            let merged = GarminSync.merge(reply.activities, into: data)
+            if merged.snapshot != data { try commit(merged.snapshot) }
+            lastSync = Date(); UserDefaults.standard.set(lastSync, forKey: "build.lastGarminSync")
+            syncFailed = false
+            syncMessage = merged.added == 0 && merged.updated == 0 ? "Up to date."
+                : "\(merged.added) new run\(merged.added == 1 ? "" : "s")\(merged.updated > 0 ? ", \(merged.updated) updated" : "")."
+        } catch {
+            syncFailed = true
+            syncMessage = (error as? LocalizedError)?.errorDescription ?? "Sync could not finish. Your saved training is safe."
+        }
+    }
     func run(for workout: Workout) -> Activity? {
         if let id = data.assessments[workout.id]?.activityId { return data.activities.first { $0.id == id } }
         return data.activities.first { matches[$0.id] == workout.id }
@@ -79,4 +113,23 @@ struct BackupFile: FileDocument {
         self.data = data
     }
     func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper { FileWrapper(regularFileWithContents: data) }
+}
+
+/// The BUILD sync code lives in the iPhone's Keychain, never in the training file or backups.
+enum SyncCodeStore {
+    private static var query: [String: Any] { [kSecClass as String: kSecClassGenericPassword,
+                                               kSecAttrService as String: "BUILD.garmin", kSecAttrAccount as String: "syncCode"] }
+    static func read() -> String? {
+        var q = query; q[kSecReturnData as String] = true; q[kSecMatchLimit as String] = kSecMatchLimitOne
+        var item: CFTypeRef?
+        guard SecItemCopyMatching(q as CFDictionary, &item) == errSecSuccess, let data = item as? Data else { return nil }
+        return String(data: data, encoding: .utf8)
+    }
+    static func save(_ code: String) throws {
+        delete()
+        var q = query; q[kSecValueData as String] = Data(code.utf8)
+        q[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        guard SecItemAdd(q as CFDictionary, nil) == errSecSuccess else { throw BuildError.invalid("The sync code could not be saved.") }
+    }
+    static func delete() { SecItemDelete(query as CFDictionary) }
 }
